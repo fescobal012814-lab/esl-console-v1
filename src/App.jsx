@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Users, Plus, Trash2, Check, X, Copy, ChevronLeft, ChevronRight, Pencil, CalendarDays, TrendingUp, FileText, LogOut, Sparkles, Download } from 'lucide-react';
+import { Users, Plus, Trash2, Check, X, Copy, ChevronLeft, ChevronRight, Pencil, CalendarDays, TrendingUp, FileText, LogOut, Sparkles, Download, Sun, Moon } from 'lucide-react';
 import { supabase } from './supabaseClient.js';
 
 /* ---------------- constants ---------------- */
@@ -22,20 +22,60 @@ const CATEGORY_META = {
 
 const PALETTE = ['#5FB8BD', '#C98BD0', '#8FC98F', '#E8A33D', '#7C9FD9', '#D98B8B', '#B7C98F', '#8FC9C0', '#D9B36B', '#A88FD9'];
 
-const INK = '#0F1B2A';
-const PAPER = '#16273A';
-const PAPER_LIGHT = '#1D3149';
-const PAPER_LIGHTER = '#243B57';
-const ACCENT = '#E8A33D';
-const TEXT = '#EAF0F6';
-const MUTED = '#8CA0B3';
-const BORDER = '#26405C';
-const RED = '#E38080';
+// Theme colors live as CSS variables in index.css (dark + light sets),
+// so switching themes only flips data-theme on <html>.
+const INK = 'var(--ink)';
+const PAPER = 'var(--paper)';
+const PAPER_LIGHT = 'var(--paper-light)';
+const PAPER_LIGHTER = 'var(--paper-lighter)';
+const ACCENT = 'var(--accent)';
+const TEXT = 'var(--text)';
+const MUTED = 'var(--muted)';
+const BORDER = 'var(--border)';
+const RED = 'var(--red)';
+const GREEN = 'var(--green)';
+
+// Translucent version of any color (works with hex or CSS variables).
+const alpha = (c, pct) => `color-mix(in srgb, ${c} ${pct}%, transparent)`;
+// Pastel colors used as text get darkened in light mode so they stay readable.
+const tone = (c) => `color-mix(in srgb, ${c} var(--tone-mix), var(--tone-target))`;
+
+/* ---------------- theme ---------------- */
+
+function getInitialTheme() {
+  try {
+    const saved = localStorage.getItem('esl-theme');
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch (e) { /* storage unavailable */ }
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+}
+
+function useTheme() {
+  const [theme, setTheme] = useState(getInitialTheme);
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try { localStorage.setItem('esl-theme', theme); } catch (e) { /* ignore */ }
+  }, [theme]);
+  const toggle = useCallback(() => setTheme((t) => (t === 'dark' ? 'light' : 'dark')), []);
+  return [theme, toggle];
+}
+
+function ThemeToggle() {
+  const [theme, toggle] = useTheme();
+  const isDark = theme === 'dark';
+  return (
+    <button onClick={toggle} className="flex items-center gap-1 text-xs rounded-full px-2.5 py-1"
+      aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+      style={{ color: MUTED, border: `1px solid ${BORDER}`, backgroundColor: PAPER }}>
+      {isDark ? <Sun size={12} /> : <Moon size={12} />} {isDark ? 'Light mode' : 'Dark mode'}
+    </button>
+  );
+}
 
 const COST = { scheduled: 0, finished: 1, cancelled: 0, absent: 0.5 };
 const STATUS_META = {
   scheduled: { label: 'Scheduled', color: MUTED },
-  finished: { label: 'Finished', color: '#7FCB7F' },
+  finished: { label: 'Finished', color: GREEN },
   cancelled: { label: 'Cancelled', color: MUTED },
   absent: { label: 'Absent/Late', color: RED },
 };
@@ -556,7 +596,7 @@ const SEED_STUDENTS = [
 /* ---------------- small UI atoms ---------------- */
 
 function Pill({ children, color }) {
-  return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style={{ backgroundColor: color + '22', color, border: `1px solid ${color}55` }}>{children}</span>;
+  return <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium" style={{ backgroundColor: alpha(color, 13), color: tone(color), border: `1px solid ${alpha(color, 33)}` }}>{children}</span>;
 }
 
 function Btn({ children, onClick, variant = 'default', className = '', title, disabled }) {
@@ -565,7 +605,7 @@ function Btn({ children, onClick, variant = 'default', className = '', title, di
     default: { backgroundColor: PAPER_LIGHT, color: TEXT, border: `1px solid ${BORDER}` },
     accent: { backgroundColor: ACCENT, color: '#231506', border: `1px solid ${ACCENT}` },
     ghost: { backgroundColor: 'transparent', color: MUTED, border: '1px solid transparent' },
-    danger: { backgroundColor: 'transparent', color: RED, border: `1px solid #6b3535` },
+    danger: { backgroundColor: 'transparent', color: RED, border: `1px solid var(--danger-border)` },
   };
   return <button title={title} disabled={disabled} onClick={onClick} className={base + ' ' + className} style={styles[variant]}>{children}</button>;
 }
@@ -617,7 +657,10 @@ function RoleGate({ students, settings, onSetTeacher, onSetStudent, onSetReprese
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4" style={{ backgroundColor: INK, color: TEXT, fontFamily: 'ui-sans-serif, system-ui, sans-serif' }}>
       <div className="w-full max-w-sm rounded-2xl p-6" style={{ backgroundColor: PAPER, border: `1px solid ${BORDER}` }}>
-        <h1 className="text-xl font-semibold mb-1">ESL Console</h1>
+        <div className="flex items-start justify-between gap-2 mb-1">
+          <h1 className="text-xl font-semibold">ESL Console</h1>
+          <ThemeToggle />
+        </div>
         <p className="text-sm mb-5" style={{ color: MUTED }}>Who's opening this?</p>
 
         {mode === null && (
@@ -1083,7 +1126,10 @@ export default function ESLConsole() {
 
         <div className="flex items-center justify-between mb-6">
           <Pill color={isTeacher ? ACCENT : isRep ? '#7C9FD9' : '#8FC98F'}>{isTeacher ? 'Teacher' : isRep ? 'Company Representative' : `Student · ${studentById[myStudentId]?.name || ''}`}</Pill>
-          <button onClick={handleSwitchUser} className="flex items-center gap-1 text-xs" style={{ color: MUTED }}><LogOut size={12} /> Switch user</button>
+          <div className="flex items-center gap-3">
+            <ThemeToggle />
+            <button onClick={handleSwitchUser} className="flex items-center gap-1 text-xs" style={{ color: MUTED }}><LogOut size={12} /> Switch user</button>
+          </div>
         </div>
 
         <div className="flex gap-2 mb-6 border-b overflow-x-auto" style={{ borderColor: BORDER }}>
@@ -1273,9 +1319,9 @@ function DayGrid({ date, slots, displayTz, compareTz, getEntryAt, studentById, s
           <div key={time} onClick={handleClick}
             className="flex items-center gap-3 px-4 py-2 cursor-pointer"
             style={{
-              backgroundColor: isRescheduleOrigin ? '#3a2f1e' : (isReschedulable ? '#1E2E3A' : (isMine ? '#1E3A2A' : (entry ? PAPER_LIGHTER : PAPER))),
+              backgroundColor: isRescheduleOrigin ? 'var(--hl-origin)' : (isReschedulable ? 'var(--hl-resched)' : (isMine ? 'var(--hl-mine)' : (entry ? PAPER_LIGHTER : PAPER))),
               borderTop: `1px solid ${BORDER}`,
-              borderLeft: isMine ? '3px solid #7FCB7F' : (isReschedulable ? '3px solid ' + ACCENT : '3px solid transparent'),
+              borderLeft: isMine ? '3px solid ' + GREEN : (isReschedulable ? '3px solid ' + ACCENT : '3px solid transparent'),
               opacity: reschedulingFrom && entry && !isRescheduleOrigin ? 0.5 : 1,
             }}>
             <div className="w-24 font-mono text-sm">{displaySlotLabel(date, time, displayTz)}</div>
@@ -1287,8 +1333,8 @@ function DayGrid({ date, slots, displayTz, compareTz, getEntryAt, studentById, s
             {entry ? (
               <>
                 {!hideName && student && <span className="w-2 h-2 rounded-full" style={{ backgroundColor: student.color }} />}
-                {isMine && <Check size={14} style={{ color: '#7FCB7F' }} />}
-                <span className="font-medium" style={isMine ? { color: '#7FCB7F' } : undefined}>{hideName ? 'Booked' : (student ? student.name : 'Unknown')}</span>
+                {isMine && <Check size={14} style={{ color: GREEN }} />}
+                <span className="font-medium" style={isMine ? { color: GREEN } : undefined}>{hideName ? 'Booked' : (student ? student.name : 'Unknown')}</span>
                 {!hideName && cat && <Pill color={cat.color}>{cat.label}</Pill>}
                 {isTeacher && <Pill color={STATUS_META[entry.status].color}>{STATUS_META[entry.status].label}</Pill>}
                 {isRescheduleOrigin && <span className="text-xs" style={{ color: ACCENT }}>← moving this one</span>}
@@ -1338,7 +1384,7 @@ function StudentPicker({ students, value, onChange, placeholder = 'Search studen
               className="px-2 py-1.5 text-sm cursor-pointer flex items-center gap-2" style={{ color: TEXT, backgroundColor: s.id === value ? PAPER_LIGHTER : 'transparent' }}>
               <span className="inline-block rounded-full shrink-0" style={{ width: 8, height: 8, backgroundColor: s.color || MUTED }} />
               <span className="flex-1">{s.name}</span>
-              <span className="text-xs shrink-0" style={{ color: CATEGORY_META[s.category]?.color || MUTED }}>{CATEGORY_META[s.category]?.label}</span>
+              <span className="text-xs shrink-0" style={{ color: tone(CATEGORY_META[s.category]?.color || MUTED) }}>{CATEGORY_META[s.category]?.label}</span>
               {s.id === value && <Check size={14} style={{ color: ACCENT }} className="shrink-0" />}
             </div>
           ))}
@@ -1541,13 +1587,13 @@ function WeekGrid({ weekDates, slots, displayTz, compareTz, getEntryAt, studentB
                   <div key={date} onClick={() => toggleCell(date, time)}
                     className="px-1.5 py-1.5 text-xs cursor-pointer flex items-center justify-center text-center gap-1"
                     style={{
-                      backgroundColor: isRescheduleOrigin ? '#3a2f1e' : (isReschedulable ? '#1E2E3A' : (isCancelSelected ? '#4a1f1f' : (isSelected ? ACCENT + '33' : (isMine ? '#1E3A2A' : (student ? student.color + '22' : 'transparent'))))),
-                      borderLeft: isReschedulable ? `2px solid ${ACCENT}` : (isMine ? '2px solid #7FCB7F' : `1px solid ${BORDER}`),
+                      backgroundColor: isRescheduleOrigin ? 'var(--hl-origin)' : (isReschedulable ? 'var(--hl-resched)' : (isCancelSelected ? 'var(--hl-cancel)' : (isSelected ? alpha(ACCENT, 20) : (isMine ? 'var(--hl-mine)' : (student ? alpha(student.color, 13) : 'transparent'))))),
+                      borderLeft: isReschedulable ? `2px solid ${ACCENT}` : (isMine ? '2px solid ' + GREEN : `1px solid ${BORDER}`),
                       outline: isCancelSelected ? `1px solid ${RED}` : (isSelected ? `1px solid ${ACCENT}` : 'none'),
                       opacity: (cancelMode && entry && !cancelable) || (reschedulingFrom && entry && !isRescheduleOrigin) ? 0.5 : 1,
                     }}>
                     {student ? (
-                      <span className="flex items-center gap-1" style={isCancelSelected ? { color: RED, fontWeight: 600 } : (isMine ? { color: '#7FCB7F', fontWeight: 600 } : undefined)}>
+                      <span className="flex items-center gap-1" style={isCancelSelected ? { color: RED, fontWeight: 600 } : (isMine ? { color: GREEN, fontWeight: 600 } : undefined)}>
                         {isMine && <Check size={12} />}
                         {isCancelSelected && <X size={12} />}
                         {hideName ? 'Booked' : student.name}
@@ -1686,7 +1732,7 @@ function SlotModal({ ctx, isTeacher, isRep, myStudentId, companyStudents, displa
           <div className="flex flex-wrap gap-1.5 mb-3">
             {Object.entries(STATUS_META).map(([key, meta]) => (
               <button key={key} onClick={() => onStatus(key)} className="px-2.5 py-1 rounded-full text-xs font-medium"
-                style={{ backgroundColor: entry.status === key ? meta.color : PAPER_LIGHT, color: entry.status === key ? '#0f1b2a' : meta.color, border: `1px solid ${meta.color}55` }}>
+                style={{ backgroundColor: entry.status === key ? meta.color : PAPER_LIGHT, color: entry.status === key ? '#0f1b2a' : tone(meta.color), border: `1px solid ${alpha(meta.color, 33)}` }}>
                 {meta.label}
               </button>
             ))}
@@ -1838,7 +1884,7 @@ function FeedbackModal({ entry, student, onClose, onSave, readOnly, levelBucket 
               <span className="text-xs w-4" style={{ color: MUTED }}>{i + 1}.</span>
               <span style={{ color: RED }}>✘</span>
               <input value={c.wrong} onChange={(e) => setCorrection(i, 'wrong', e.target.value)} placeholder="what they said" className="flex-1 rounded-md px-2 py-1 text-sm outline-none" style={{ backgroundColor: INK, border: `1px solid ${BORDER}`, color: TEXT }} />
-              <span style={{ color: '#7FCB7F' }}>✔</span>
+              <span style={{ color: GREEN }}>✔</span>
               <input value={c.correct} onChange={(e) => setCorrection(i, 'correct', e.target.value)} placeholder="corrected version" className="flex-1 rounded-md px-2 py-1 text-sm outline-none" style={{ backgroundColor: INK, border: `1px solid ${BORDER}`, color: TEXT }} />
             </div>
           ))}
@@ -1881,7 +1927,7 @@ function FeedbackModal({ entry, student, onClose, onSave, readOnly, levelBucket 
               </select>
               <Btn onClick={() => addPhrase(sk.key)}><Plus size={12} /> Add</Btn>
               <Btn variant="danger" onClick={() => removePhrase(sk.key)} disabled={!fb.addedPhrase[sk.key]}><X size={12} /> Remove</Btn>
-              {fb.addedPhrase[sk.key] && <span className="text-xs" style={{ color: '#7FCB7F' }}>✔ added</span>}
+              {fb.addedPhrase[sk.key] && <span className="text-xs" style={{ color: GREEN }}>✔ added</span>}
             </div>
           ))}
         </div>
@@ -2391,7 +2437,7 @@ function BillingTab({ students, classLog, studentById, payments, assessments, fa
         </select>
       </div>
 
-      <div className="rounded-xl p-4 mb-3 flex flex-wrap items-center gap-6" style={{ backgroundColor: PAPER_LIGHT, border: `1px solid ${ACCENT}55` }}>
+      <div className="rounded-xl p-4 mb-3 flex flex-wrap items-center gap-6" style={{ backgroundColor: PAPER_LIGHT, border: `1px solid ${alpha(ACCENT, 33)}` }}>
         <div>
           <div className="text-xs uppercase tracking-wide" style={{ color: MUTED }}>Total earned</div>
           <div className="text-2xl font-semibold" style={{ color: ACCENT }}>₱{grandTotal.toFixed(2)}</div>

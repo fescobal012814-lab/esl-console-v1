@@ -1,3 +1,57 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ---------- Theme colors ----------
+   Dark is the original look. Light keeps the same navy + amber identity,
+   just on a pale paper background. Switch by setting data-theme on <html>. */
+
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ink: #0F1B2A;
+  --paper: #16273A;
+  --paper-light: #1D3149;
+  --paper-lighter: #243B57;
+  --accent: #E8A33D;
+  --text: #EAF0F6;
+  --muted: #8CA0B3;
+  --border: #26405C;
+  --red: #E38080;
+  --green: #7FCB7F;
+  --danger-border: #6b3535;
+  --hl-origin: #3a2f1e;
+  --hl-resched: #1E2E3A;
+  --hl-mine: #1E3A2A;
+  --hl-cancel: #4a1f1f;
+  /* pastel-as-text adjustment: none in dark mode */
+  --tone-mix: 100%;
+  --tone-target: #000;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --ink: #EEF2F6;
+  --paper: #FFFFFF;
+  --paper-light: #F5F8FB;
+  --paper-lighter: #E6EDF4;
+  --accent: #B86E0E;
+  --text: #13233A;
+  --muted: #5A6B7D;
+  --border: #CFDAE5;
+  --red: #B83B3B;
+  --green: #2E7D3A;
+  --danger-border: #E2B4B4;
+  --hl-origin: #FBEBD3;
+  --hl-resched: #E3EEF8;
+  --hl-mine: #DFF1E2;
+  --hl-cancel: #F8DCDC;
+  /* darken pastel colors (student/category/status) when used as text */
+  --tone-mix: 60%;
+  --tone-target: #000;
+}
+
+body {
+  background-color: var(--ink);
+  color: var(--text);
+}
